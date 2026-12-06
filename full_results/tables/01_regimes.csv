@@ -1,0 +1,9 @@
+run,file,target,n,mean,p95,p99
+R1,ab_energy/mn_p10_g1122.csv,release_jitter_us,1000,59.555407,61.641149999999996,64.25362
+R2,ab_energy/mn_p10_g1122.power.csv,vdd_in_mw,8679,7874.915808272841,7999.1,10016.9
+R3,ab_energy/mn_p10_g918.csv,release_jitter_us,1000,59.812574999999995,61.87965,65.15088
+R4,ab_energy/mn_p10_g918.power.csv,vdd_in_mw,8699,7653.929497643407,7782.9,9730.042000000032
+R5,ab_energy/mn_p1_g1122.csv,release_jitter_us,1000,59.495872000000006,62.526,71.83144
+R6,ab_energy/mn_p1_g1122.power.csv,vdd_in_mw,8669,7849.505110162647,8143.2,9895.839999999978
+R7,ab_energy/mn_p1_g918.csv,release_jitter_us,1000,59.266193,61.3617,63.953669999999995
+R8,ab_energy/mn_p1_g918.power.csv,vdd_in_mw,8677,7631.2823095539925,7710.8,9728.6

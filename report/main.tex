@@ -1,0 +1,1004 @@
+% !TEX program = xelatex
+% ------------------------------------------------------------------
+% CS531 Data Science -- Individual Final Project Report
+% Compile with XeLaTeX (Overleaf: Menu -> Compiler -> XeLaTeX) so that the
+% CJK name renders. Under pdfLaTeX the document still compiles, but the CJK
+% name is replaced by a visible placeholder.
+% Expected project layout (report v2, plain-language version):
+%   pictures/fig1_timeseries.png ... fig7_model_comparison.png
+%   full_results/tables/01_regimes.tex ... 13_final_comparison.tex (optional;
+%     if a table file is missing, an inline table built from the numbers in
+%     the report is used instead, so the project always compiles)
+%   bibliography.bib
+% ------------------------------------------------------------------
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+  \ifXeTeX
+    \usepackage{xeCJK}
+    \IfFontExistsTF{Noto Serif CJK TC}{%
+      \setCJKmainfont{Noto Serif CJK TC}%
+    }{%
+      \IfFontExistsTF{Noto Sans CJK TC}{%
+        \setCJKmainfont{Noto Sans CJK TC}%
+      }{%
+        \setCJKmainfont{FandolSong-Regular.otf}[BoldFont=FandolSong-Bold.otf]%
+      }%
+    }
+  \fi
+\fi
+
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{adjustbox}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[section]{placeins}
+\usepackage[font=small,labelfont=bf,format=plain,justification=justified,singlelinecheck=false,skip=6pt]{caption}
+\ifPDFTeX\usepackage{microtype}\fi
+\usepackage{natbib}
+\usepackage{xurl}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{hyperref}
+
+\graphicspath{{pictures/}}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black,
+  pdftitle={How Predictable Is Edge-AI Release Jitter?},
+  pdfauthor={Mohd Fayaz}
+}
+
+% ---------- layout ----------
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{0pt}
+\setlist{itemsep=3pt,topsep=4pt,parsep=0pt}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\emergencystretch}{3em}
+\raggedbottom
+\captionsetup[table]{position=top}
+\captionsetup[figure]{position=bottom}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.75}
+
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize, language=Python, numbers=left,
+  numberstyle=\tiny\color{gray}, numbersep=6pt, frame=single,
+  rulecolor=\color{black!25}, backgroundcolor=\color{gray!5},
+  breaklines=true, breakatwhitespace=false, columns=fullflexible,
+  keepspaces=true, showstringspaces=false, commentstyle=\color{green!40!black},
+  keywordstyle=\color{blue!60!black}, xleftmargin=1.6em, framexleftmargin=1.2em,
+  captionpos=b, aboveskip=6pt, belowskip=4pt
+}
+\captionsetup[lstlisting]{font=small,labelfont=bf,singlelinecheck=false}
+
+% ---------- macros ----------
+\newcommand{\us}{\ensuremath{\,\mu\text{s}}}
+\newcommand{\ARMA}[2]{\ensuremath{\mathrm{ARMA}(#1,#2)}}
+\newcommand{\jit}{\texttt{release\_\allowbreak jitter\_\allowbreak us}}
+\newcommand{\comp}{\texttt{compute\_\allowbreak us}}
+\newcommand{\resp}{\texttt{response\_\allowbreak us}}
+\newcommand{\miss}{\texttt{deadline\_\allowbreak miss}}
+\newcommand{\abe}{\texttt{ab\_\allowbreak energy}}
+\newcommand{\vdd}{\texttt{vdd\_\allowbreak in\_\allowbreak mw}}
+\newcommand{\trace}{\texttt{campaign\_\allowbreak g2/\allowbreak partB/\allowbreak emc2133\_\allowbreak adv0\_\allowbreak mobilenet.csv}}
+\newcommand{\tracebase}{\texttt{emc2133\_\allowbreak adv0\_\allowbreak mobilenet.csv}}
+\newcommand{\ie}{i.e.,\ }
+\newcommand{\eg}{e.g.,\ }
+
+% CJK name (renders under XeLaTeX only)
+\newcommand{\cjkname}{\ifXeTeX 范亞德\else\textit{[CJK: use XeLaTeX]}\fi}
+
+
+\begin{document}
+
+% ==================================================================
+% TITLE PAGE
+% ==================================================================
+\begin{titlepage}
+  \thispagestyle{empty}
+  \centering
+  \vspace*{0.8cm}
+  \includegraphics[height=3.2cm,keepaspectratio]{yzu-logo.png}\par
+  \vspace{0.5cm}
+  {\large\scshape Yuan Ze University \par}
+  \vspace{0.3cm}
+  {\normalsize M.S., Department of Computer Science and Engineering \par}
+  \vspace{1.8cm}
+  {\LARGE\bfseries Edge AI Inference Latency and Power-Envelope Forecasting on NVIDIA Jetson: What Release-Jitter Telemetry Supports \par}
+  \vspace{2.2cm}
+  {\large CS531 Data Science\par}
+  {\normalsize Individual Final Project Report \par}
+  \vspace{1.8cm}
+  \begin{tabular}{@{}r@{\hspace{1.4em}}l@{}}
+    \toprule
+    \textbf{Student}    & Mohd Fayaz (\cjkname) \\
+    \textbf{Student ID} & s1146155 \\
+    \textbf{Course}     & CS531 Data Science \\
+    \textbf{Instructor} & Anal Paul \\
+    \textbf{Degree}     & M.S. \\
+    \textbf{Department} & Computer Science and Engineering (CSE) \\
+    \textbf{Institution}& Yuan Ze University \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+\end{titlepage}
+
+% ==================================================================
+% ABSTRACT
+% ==================================================================
+\begin{abstract}
+\noindent A Jetson board runs an AI model on a fixed schedule, but the operating system does not always start each cycle on time. A dashboard that only counts missed deadlines can therefore look green while the wake-up delay (release jitter) is quietly growing. In the 100,000-cycle MobileNet trace studied here, the deadline-miss flag is $0$ in every cycle, yet the jitter spikes past $25\us$ and its spread nearly doubles between $10{,}000$-cycle blocks ($1.71$ to $3.14\us$). This report asks what the release-jitter telemetry alone can support when a runtime engineer must decide whether to ship a predictor, tune a fixed schedule, or hunt for periodic interference. The data come from the \texttt{jetson-latency-lab} archive: one deep-dive trace and four small A/B energy runs ($1{,}000$ cycles each).
+
+A pre-flight check removes a hidden identity (\resp{} equals \comp{} plus the jitter, so a regression on it shows $R^2=1.0$ without any forecasting). After that, the series keeps returning to its average but its level and spread drift, so a threshold set on an early window ages badly. Under a time-ordered test with five rolling folds, a model that looks at the last $1$--$3$ values gains only $0.06\%$ over the training mean, fixed cycle-position tables gain $1.14\%$, ARMA(4,4) gains $4.58\%$, and a model using lags $1$--$40$ gains $9.65\%$ in RMSE ($1.963$ vs.\ $2.172\us$). The gain comes from a repeating pattern at lags $5, 10, 20, 30, 40$ with a drifting phase and extreme values about every $50$ cycles. The A/B runs show small, inconsistent differences, which shows why single-run tuning is risky. The results point toward profiling the periodic interference, not shipping a one-step predictor. They are limited to one trace, one device and one-step-ahead forecasts.
+\end{abstract}
+
+\newpage
+
+% ==================================================================
+% 1. INTRODUCTION
+% ==================================================================
+\section{Introduction}
+
+\subsection{The Green-Dashboard Trap}
+Real-time software on embedded boards, such as camera pipelines and robot controllers, runs one AI inference per period. The total response time has two parts: the work itself (\comp) and the wait before the work starts (\jit, the release jitter). In the main trace of this report the deadline-miss flag (\miss) equals $0$ in all $100{,}000$ cycles, so a monitor that only watches misses shows a healthy system. Yet in the same trace the jitter reaches above $25\us$ (Figure~\ref{fig:timeseries}), and the spread of the jitter nearly doubles from one $10{,}000$-cycle block to another ($1.71$ to $3.14\us$). A miss counter reacts only after the timing margin is gone; the jitter shows the margin shrinking earlier.
+
+\subsection{The Deployment Decision}
+A runtime engineer who sees this has three options: \textbf{(a)} ship a predictor that forecasts the next wake-up delay, \textbf{(b)} tune a fixed schedule (offsets, thresholds, cycle tables), or \textbf{(c)} hunt for periodic interference in the system. The statistics in this report are used to decide between these three, not for their own sake.
+
+\subsection{Research Question and Project Goal}
+The broader goal of the project is to forecast inference latency and the power envelope of a Jetson device. The released telemetry only supports part of that goal, so the question studied here is:
+\begin{quote}
+\emph{How predictable is scheduling release jitter on a Jetson edge device from its own history and companion telemetry, and which statistical methods give trustworthy answers under fair evaluation?}
+\end{quote}
+It matters because numbers on telemetry are easy to get wrong: a column may contain the answer, a ``best'' model may fail basic checks, and a weak baseline can make any model look good. How to evaluate is therefore part of the result.
+
+\subsection{Summary of Findings}
+\begin{itemize}
+  \item \textbf{Pre-flight check.} \resp{} is the sum of \comp{} and the target, so it is excluded; \miss{} is constant and is dropped (Section~\ref{sec:sanity}).
+  \item \textbf{Drift.} The jitter keeps returning to its average, but its level ($11.19$--$12.04\us$) and spread drift, so static thresholds age badly (Section~\ref{sec:res-stat}).
+  \item \textbf{Short memory is not enough.} Looking at the last $1$--$3$ values, or at how long inference took, gives almost nothing (Section~\ref{sec:res-roll}).
+  \item \textbf{Repeating pattern.} The useful structure is a pattern at lags $5, 10, 20, 30, 40$ with a drifting phase and extreme values about every $50$ cycles. Its cause is not verified (Section~\ref{sec:res-periodic}).
+  \item \textbf{Single runs mislead.} Differences between the A/B runs are small and not consistent, with one heavy-tail outlier near $420\us$ (Section~\ref{sec:res-regimes}).
+\end{itemize}
+
+\subsection{Scope}
+Headline results use one trace on one platform and look one step ahead. The report does \emph{not} claim that jitter is unpredictable, that ARMA(4,4) is the true process, that any multi-step skill exists, that the periodic pattern has a known cause, that there is a consistent difference between the A/B runs, or that the findings hold on other devices or models. The report is organized as the instructor asked: dataset (Section~\ref{sec:data}), methods (Section~\ref{sec:methods}), results and limitations (Section~\ref{sec:results}), conclusion (Section~\ref{sec:conclusion}), then the AI declaration and references.
+
+\subsection{Plain-Language Glossary}
+Table~\ref{tab:gloss} explains the main terms in everyday words.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Main terms in plain language.}
+  \label{tab:gloss}
+  \small
+  \begin{tabular}{@{}p{0.24\textwidth} p{0.66\textwidth}@{}}
+    \toprule
+    Term & Meaning \\
+    \midrule
+    Release jitter & How late a cycle actually starts compared with its planned start time. \\
+    Deadline miss & A cycle whose total response time is longer than the allowed deadline. \\
+    Lag $k$ & The value from $k$ cycles earlier. \\
+    Autocorrelation & How strongly the series looks like itself $k$ cycles later. \\
+    Stationary & Keeps a stable average and spread over time. \\
+    ADF / KPSS & Two tests of stability that start from opposite assumptions. \\
+    ARMA & A standard forecasting model built from recent values and recent errors. \\
+    AIC / BIC & Scores that reward a good fit but penalize extra parameters. \\
+    Rolling-origin & Repeating a train-then-test run with a growing training window. \\
+    MAE / RMSE & Average error size; the same but punishing large errors more. \\
+    Bootstrap & Re-sampling the data many times to see how much a result could vary. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ===================================================================
+% 2. DATASET AND PREPROCESSING
+% ==================================================================
+\section{Dataset and Preprocessing}
+\label{sec:data}
+
+\subsection{Source and What the Trace Represents}
+The data come from the \texttt{jetson-latency-lab} archive released with the paper \emph{Edge-Inference Governors Need Memory-Clock State} \citep{jetsonlab,kang2026}. The archive holds per-cycle logs of a periodic inference loop on NVIDIA Jetson Orin boards. In that loop a real-time thread, pinned to a core, releases one inference per period at fixed absolute times, so a late cycle never delays the next release. Every cycle logs four things: the work time (\comp), the wake-up delay (\jit), the total completion time (\resp) and the miss status (\miss).
+
+The deep-dive file \trace{} follows the archive's naming. \texttt{partB} holds the long characterization runs of $100{,}000$ timed cycles. \texttt{emc2133} means that the memory clock (EMC) was locked at 2133~MHz. \texttt{adv0} means that no core ran the memory-stressing ``adversary'' program, so this is the quiet, solo condition. \texttt{mobilenet} is the MobileNet workload (MobileNetV2 in the source paper).
+
+\subsection{Number of Records and Features}
+A simple screening rule (at least $30$ rows, at least $5$ distinct values, not constant) keeps $3{,}661$ numeric CSV traces in the archive. They are not independent samples: they come from related campaigns, sweeps and paired latency/power logs. So no conclusion is drawn about the archive as a whole. One trace is studied in depth and four small ones are compared as a pilot (Table~\ref{tab:size}).
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Records and features of the data used.}
+  \label{tab:size}
+  \small
+  \begin{tabular}{@{}p{0.27\textwidth} p{0.22\textwidth} p{0.40\textwidth}@{}}
+    \toprule
+    Data part & Records & Features \\
+    \midrule
+    Screened archive & $3{,}661$ files & numeric CSV traces (not independent) \\
+    Deep-dive trace & $100{,}000$ rows & $5$ columns: \texttt{cycle}, \jit, \comp, \resp, \miss \\
+    A/B jitter files (4) & $1{,}000$ rows each & $1$ column: \jit \\
+    A/B power files (4) & $\approx 8{,}670$--$8{,}700$ rows each & $1$ column: \vdd \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Telemetry Sanity Check (Pre-Flight)}
+\label{sec:sanity}
+Before any modeling, the counters were checked against their definitions.
+\begin{itemize}
+  \item \textbf{Identity.} \resp{} equals \comp{} plus \jit{} (largest difference about $9\times10^{-13}\us$). A regression of the jitter on \comp{} and \resp{} gives $R^2=1.0$ and a test MAE of $9.06\times10^{-13}\us$, with a variance inflation factor of $131.3$ for both predictors. That is not skill: the answer is inside \resp, and the two predictors are almost the same signal ($r\approx0.996$, which is why both factors are equal). The normality and constant-spread tests on these rounding-size residuals ($p=2.3\times10^{-257}$ and $0.096$) say nothing and are not interpreted.
+  \item \textbf{Constant column.} \miss{} is $0$ in all $100{,}000$ cycles and is dropped.
+  \item \textbf{Same-cycle values.} \resp{} is excluded from all forecasts, and the same-cycle \comp{} is not available at forecast time. Only earlier values are allowed.
+  \item \textbf{Time index.} \texttt{cycle} has no gaps, so row order is a reliable time order. Correlations with the target are $0.663$ (\comp), $0.728$ (\resp) and $-0.013$ (\texttt{cycle}).
+\end{itemize}
+This takes a few lines of code and is a routine check. An $R^2$ of $1.0$ on real telemetry should always send you looking for an identity first.
+
+\subsection{The A/B Energy Traces}
+\label{sec:data-regimes}
+Four extra runs, \texttt{mn\_p10\_g1122}, \texttt{mn\_p10\_g918}, \texttt{mn\_p1\_g1122} and \texttt{mn\_p1\_g918}, come from the archive's A/B energy tests of MobileNet. The values \texttt{g918} and \texttt{g1122} match the GPU clock settings of 918 and 1122~MHz used in the source paper, and \texttt{p1} and \texttt{p10} appear to number the first and tenth repeat of the interleaved A/B pairs the paper reports. Each run has a jitter file ($1{,}000$ cycles, mean about $59.3$--$59.8\us$) and a power file (\vdd, about $8{,}670$--$8{,}700$ readings, mean about $7{,}631$--$7{,}875$~mW). Each configuration is one run.
+
+Jitter and power cannot be joined row by row. They are different quantities in different units, and the power file has about $8{,}700$ readings from its own sensor timer against $1{,}000$ jitter cycles, so row $i$ of one file does not correspond to row $i$ of the other. Without a shared timestamp the two can only be described side by side (Table~\ref{tab:regimes}). This is one reason power-envelope forecasting needs different logging (Section~\ref{sec:res-gap}).
+
+\begin{table}[!htbp]
+  \centering
+  \caption{The four A/B traces: jitter in $\mu$s ($n=1{,}000$) and power in mW. One run per configuration.}
+  \label{tab:regimes}
+  \small
+  \begin{tabular}{@{}l rrr rrr@{}}
+    \toprule
+     & \multicolumn{3}{c}{Jitter ($\mu$s)} & \multicolumn{3}{c}{Power (mW)} \\
+    \cmidrule(lr){2-4}\cmidrule(l){5-7}
+    Configuration & Mean & p95 & p99 & Mean & p95 & p99 \\
+    \midrule
+    \texttt{p10\_g1122} & 59.56 & 61.64 & 64.25 & 7874.92 & 7999.10 & 10016.90 \\
+    \texttt{p10\_g918}  & 59.81 & 61.88 & 65.16 & 7653.93 & 7782.90 & 9730.04 \\
+    \texttt{p1\_g1122}  & 59.50 & 62.53 & 71.83 & 7849.51 & 8143.20 & 9895.84 \\
+    \texttt{p1\_g918}   & 59.27 & 61.36 & 63.95 & 7631.28 & 7710.80 & 9728.60 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The jitter means differ by only about $0.5\us$ (roughly $0.9\%$). The one visible difference is in the upper tail: the $99$th percentile of \texttt{p1\_g1122} is $71.83\us$ against $63.95$--$65.16\us$ for the others. Power has a heavy upper tail in all four runs.
+
+\subsection{Cleaning and Time-Ordered Splits}
+\label{sec:data-clean}
+Cleaning was kept simple: (1) screen the files as above; (2) turn \texttt{inf} and \texttt{-inf} into missing values; (3) fill missing values by straight-line interpolation (leading and trailing gaps from the nearest valid value) and log the count per file; (4) drop \miss{} and exclude \resp{}; (5) split by time only. Interpolation was done \emph{before} splitting, so a later value can slightly influence an earlier filled value, a mild look-ahead that is listed in the limitations.
+
+Random shuffling would put future points in the training set, so all evaluations train on the past and test on the future. Four windows are used (Table~\ref{tab:windows}): the full trace ($100{,}000$ cycles) for the stationarity tests and block averages; the last $6{,}000$ cycles for the headline evaluation, the autocorrelation, the periodogram, the phase blocks and the event gaps; the last $4{,}000$ cycles for the tail test, the ARMA search (first $3{,}200$ cycles), a single $80/20$ split and a lagged regression; and each A/B run ($1{,}000$ cycles) for the pilot comparison.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Data windows used (all in time order).}
+  \label{tab:windows}
+  \small
+  \begin{tabular}{@{}l l p{0.5\textwidth}@{}}
+    \toprule
+    Window & Length & Used for \\
+    \midrule
+    Full trace & $100{,}000$ cycles & Stationarity tests; block averages and spreads. \\
+    Last $6{,}000$ cycles & $6{,}000$ cycles & \textbf{Headline} evaluation ($5$ folds, $600$ test points each); autocorrelation, periodogram, phase blocks, event gaps. \\
+    Last $4{,}000$ cycles & $4{,}000$ cycles & Tail test; ARMA search (first $3{,}200$); single $80/20$ split; lagged regression. \\
+    A/B runs & $1{,}000$ cycles each & Pilot comparison. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth,height=0.36\textheight,keepaspectratio]{fig1_timeseries.png}
+  \caption{Last $4{,}000$ cycles of \jit{} with a $100$-cycle rolling mean (orange). The raw series sits mostly between $9$ and $18\us$ with spikes above $25\us$; the rolling mean moves between about $11$ and $12.5\us$.}
+  \label{fig:timeseries}
+\end{figure}
+
+% ==================================================================
+% 3. METHODOLOGY AND IMPLEMENTATION
+% ==================================================================
+\section{Methodology and Implementation}
+\label{sec:methods}
+
+\subsection{Approach and Code}
+The analysis answers one practical question at a time: does the series keep a stable level (stationarity tests), can a standard model forecast it (ARMA), does a longer history help (lag models), is there a repeating pattern (autocorrelation, periodogram, phase blocks, event gaps), and do the A/B settings differ (bootstrap). It is implemented in Python by ten scripts: \texttt{part1.py}, \texttt{part2.py}, \texttt{diag\_and\_figs.py}, \texttt{extra\_checks.py}, \texttt{extra\_checks2.py}, \texttt{rolling\_eval.py}, \texttt{lag\_structure.py}, \texttt{seasonal\_check.py}, \texttt{event\_gaps.py} and \texttt{final\_summary.py}. They write the tables and plots to files and the report reads those files, so no number is copied by hand. The scripts use standard Python libraries for data, numerics, statistics and plotting \citep{mckinney2010,harris2020,virtanen2020,seabold2010,hunter2007}, and the code is cited as \citet{fayazcode}.
+
+\subsection{Rules for a Fair Evaluation}
+\label{sec:meth-design}
+Four rules apply to every comparison.
+\begin{enumerate}[label=\textbf{Rule \arabic*.}, leftmargin=5.5em]
+  \item \textbf{Only use what is known at forecast time.} To predict cycle $t$, use cycles $t-1$ and earlier.
+  \item \textbf{Time order only.} Train on the past, test on the future, never shuffle.
+  \item \textbf{Repeat the test at several starting points.} The training window grows five times ($3{,}000$, $3{,}600$, $4{,}200$, $4{,}800$, $5{,}400$ cycles) and the next $600$ cycles are predicted one step at a time after each growth. This is called rolling-origin evaluation \citep{tashman2000}. The five test blocks cover the last $3{,}000$ of the $6{,}000$ cycles without overlap.
+  \item \textbf{Use an honest baseline.} The benchmark is the training mean, because the jitter keeps returning to an average. ``Naive persistence'' (predict the previous value) is also reported but is not the benchmark. All gains are measured against the training mean.
+\end{enumerate}
+
+\subsection{Methods Chosen and Why}
+\label{sec:meth-chosen}
+Table~\ref{tab:methods} lists the methods; the paragraphs below explain each choice in plain terms.
+
+\paragraph{Stationarity tests.} Many tools assume a stable level and spread. The \emph{ADF test} \citep{dickey1979} assumes the series wanders like a random walk and looks for evidence against that. The \emph{KPSS test} \citep{kpss1992} assumes the series is stable and looks for evidence against that. They ask opposite questions, so using both is more informative. ADF was also run on once- and twice-differenced data to choose the differencing order: differencing an already stable series only makes the statistic look better (over-differencing). Ten $10{,}000$-cycle block averages give a test-free check.
+
+\paragraph{ARMA and information scores.} An \emph{ARMA(p,q)} model \citep{boxjenkins2015} predicts the next value from the last $p$ values and the last $q$ forecast errors. It is the standard model for a stable series with short memory. Models up to $p,q\le4$ were ranked by AIC \citep{akaike1974} and BIC \citep{schwarz1978}, which reward fit and penalize extra parameters. Because a good score does not prove a good model, the residuals were also checked with the Ljung--Box test \citep{ljung1978} (is autocorrelation left?), the ARCH test \citep{engle1982} (does the spread of the errors change?) and the roots of the fitted model (is it close to the edge of stability?).
+
+\paragraph{Lag regression and baselines.} A regression on the last $k$ values (``lag regression'') can follow longer memory than ARMA. Four versions were used: lags $1$--$3$, lags $1$--$12$, lags $1$--$40$, and a hand-picked set ($1,2,3,5,10,20$) chosen after viewing the autocorrelation plot, which makes it slightly optimistic. Other baselines were the training mean, the previous value, the mean of the last $50$ values (\texttt{roll50}), and \emph{phase dummies}, which predict the average jitter seen so far at the same position of a repeating cycle of length $5$, $10$ or $20$. Lag regressions use HAC standard errors \citep{neweywest1987}, which correct the significance numbers for autocorrelation. Residual normality and spread were checked with Jarque--Bera \citep{jarquebera1987} and Breusch--Pagan \citep{breuschpagan1979} tests.
+
+\paragraph{Repeating structure.} The \emph{autocorrelation} shows how much the series looks like itself at each delay; a smooth fade means short memory, and peaks that keep returning mean a repeating pattern. The \emph{periodogram} shows which cycle lengths carry the variation. Phase stability was checked on six blocks of $1{,}000$ cycles by recording which position of a ten-cycle pattern has the highest average in each block. \emph{Event gaps} are the distances between the top $2.5\%$ largest values ($150$ events).
+
+\paragraph{A/B comparison.} A \emph{moving-block bootstrap} \citep{kunsch1989} resamples blocks of $50$ consecutive values ($2{,}000$ resamples) so the time dependence is kept, and gives an interval for each difference in mean, median and $99$th percentile. A Mann--Whitney test \citep{mannwhitney1947} is added as a rough check; it assumes independent data and so overstates the evidence. Nine intervals are produced without correction for multiple comparisons, so this part is a pilot.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Methods, the question each answers, and how it was judged.}
+  \label{tab:methods}
+  \footnotesize
+  \begin{tabular}{@{}p{0.2\textwidth} p{0.3\textwidth} p{0.38\textwidth}@{}}
+    \toprule
+    Method & Question & How judged \\
+    \midrule
+    Sanity check, OLS & Can the other columns legitimately predict jitter? & Compare the fit with the known identity. \\
+    ADF, KPSS, block averages & Does the series keep a stable level and spread? & Whether the two tests agree; drift of block means and spreads. \\
+    ARMA, AIC, BIC & Can a standard model forecast it? & Scores, residual tests, roots, error on test folds. \\
+    Lag regression, baselines & Does longer history help? & Rolling-origin error against the training mean. \\
+    Autocorrelation, periodogram, phase blocks, event gaps & Is there a repeating pattern, and is it stable? & Size of the peaks, stability of the slot, spacing of extremes. \\
+    Block bootstrap & Do the A/B runs differ? & Intervals for the difference in mean, median and $99$th percentile. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{How Models Were Judged}
+\label{sec:meth-eval}
+Accuracy is measured by MAE (average error size) and RMSE (like MAE but punishing large errors more, which matters for spiky data), both in $\mu$s and pooled over the five folds; the \emph{gain} is the percentage by which a model's RMSE is below the training mean's. To judge whether a gain is more than luck, a Diebold--Mariano-style test \citep{dm1995} compares the squared errors of two models step by step with autocorrelation-robust errors ($10$ lags). Two warnings apply and shape the wording of the results: dependence may reach beyond $10$ lags, which can make $p$-values look too small, and several pairs are nested (one is a special case of the other), for which the reference values are only approximate \citep{clarkwest2007}. So the size of a gain and its consistency across folds count as much as the $p$-values.
+
+
+\subsection{Computing Environment and Repository Layout}
+\label{sec:impl-env}
+All work was done on a Windows laptop through WSL2 (Ubuntu~22.04) in the project folder \texttt{\textasciitilde/CS531\_Edge\_AI\_DS}. A Python virtual environment (\texttt{.venv}) isolates the packages, so the analysis does not depend on anything installed system-wide. The numerical stack is NumPy \citep{harris2020}, pandas \citep{mckinney2010}, SciPy \citep{virtanen2020}, statsmodels \citep{seabold2010} and Matplotlib \citep{hunter2007}; statsmodels supplies the ADF, KPSS, ARMA, Ljung--Box, ARCH, Jarque--Bera, Breusch--Pagan and HAC routines, SciPy supplies the Mann--Whitney test and the periodogram, and the lag regressions are ordinary least squares fitted with NumPy or statsmodels. The full code is public at \url{https://github.com/fayaz-ui/Nvidia-jetson} \citep{fayazcode}. The raw archive is \emph{not} copied into the repository: it is large, it belongs to its original authors, and it can be downloaded from the sources in Section~\ref{sec:data}.
+
+Table~\ref{tab:repo} shows the layout. The separation is deliberate: scripts only read from \texttt{dataset/} and only write to \texttt{full\_results/}; the report reads from \texttt{full\_results/} and \texttt{pictures/} and never from the raw data. A reader can therefore delete \texttt{full\_results/}, rerun the scripts and obtain the same files.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Project layout in the repository and what each part contains.}
+  \label{tab:repo}
+  \footnotesize
+  \begin{tabular}{@{}p{0.30\textwidth} p{0.62\textwidth}@{}}
+    \toprule
+    Path & Content \\
+    \midrule
+    \texttt{*.py} (ten scripts) & Analysis code, one script per question (Table~\ref{tab:scripts}). \\
+    \texttt{dataset/original/} & Downloaded \texttt{jetson-latency-lab} results; \textbf{not} committed (listed in \texttt{.gitignore}). \\
+    \texttt{full\_results/tables/} & Numbered \LaTeX{} and CSV tables written by the scripts (\eg{} \texttt{01\_regimes.tex} \ldots{} \texttt{13\_final\_comparison.tex}). \\
+    \texttt{full\_results/figures/} & Figures as written by the scripts. \\
+    \texttt{pictures/} & The seven figures used in the report (\texttt{fig1\_timeseries.png} \ldots{} \texttt{fig7\_model\_comparison.png}). \\
+    \texttt{report/} & \texttt{main.tex}, \texttt{bibliography.bib} and the compiled PDF. \\
+    \texttt{README.md}, \texttt{requirements.txt} & Setup and run instructions; package versions. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Pipeline and Script Roles}
+\label{sec:impl-pipeline}
+The ten scripts form one pipeline (Figure~\ref{fig:pipeline}). Early scripts prepare and check the data; later scripts answer one question each; the last script gathers the numbers that the report quotes. Splitting the work this way keeps every script short enough to read in one sitting, and a failure in one question (for example an ARMA fit that does not converge) cannot silently change the results of another.
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{adjustbox}{max width=\textwidth}
+  \begin{tikzpicture}[
+      node distance=8mm and 9mm,
+      box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, inner sep=4pt, minimum height=10mm, minimum width=24mm, fill=blue!6},
+      data/.style={box, fill=gray!12},
+      outn/.style={box, fill=green!8},
+      arr/.style={-{Stealth[length=2mm]}, thick}
+    ]
+    % top row: main forecasting path
+    \node[data] (raw)   {Raw CSV traces\\(archive)};
+    \node[box, right=of raw]   (clean) {Clean and\\pre-flight check};
+    \node[box, right=of clean] (split) {Time-ordered\\windows};
+    \node[box, right=of split] (model) {Models and\\baselines};
+    \node[box, right=of model] (eval)  {Rolling-origin\\evaluation};
+    \node[outn, right=of eval] (out)   {Tables, figures\\(\texttt{full\_results})};
+    % bottom row: side branches (placed under their source boxes)
+    \node[box, below=12mm of raw]   (ab)     {A/B runs:\\block bootstrap};
+    \node[box, below=12mm of model] (struct) {ACF, periodogram,\\phase, event gaps};
+    \draw[arr] (raw)--(clean);
+    \draw[arr] (clean)--(split);
+    \draw[arr] (split)--(model);
+    \draw[arr] (model)--(eval);
+    \draw[arr] (eval)--(out);
+    \draw[arr] (raw)--(ab);
+    \draw[arr] (split.south) -- ++(0,-6mm) -| ([xshift=-4mm]struct.north);
+    \draw[arr] (struct.east) -| ([xshift=-6mm]out.south);
+    \draw[arr] (ab.south) -- ++(0,-5mm) -| (out.south);
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Data flow of the analysis. Every box writes its tables and figures to \texttt{full\_results/}; the report reads only those files.}
+  \label{fig:pipeline}
+\end{figure}
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Scripts and the stage of the pipeline each one covers.}
+  \label{tab:scripts}
+  \footnotesize
+  \begin{tabular}{@{}p{0.22\textwidth} p{0.40\textwidth} p{0.26\textwidth}@{}}
+    \toprule
+    Script & Role & Report sections \\
+    \midrule
+    \texttt{part1.py} & Archive screening, loading, cleaning, pre-flight identity check, stationarity tests. & \ref{sec:data}, \ref{sec:res-stat} \\
+    \texttt{part2.py} & ARMA grid search, residual tests, single $80/20$ split, lagged-inference regression. & \ref{sec:res-arma}, \ref{sec:res-roll} \\
+    \texttt{diag\_and\_figs.py} & Residual diagnostics and the main figures. & \ref{sec:res-arma} \\
+    \texttt{extra\_checks.py}, \texttt{extra\_checks2.py} & Supplementary checks and robustness runs. & \ref{sec:res-stat}--\ref{sec:res-regimes} \\
+    \texttt{rolling\_eval.py} & Five-fold rolling-origin evaluation of all models and baselines; squared-error tests. & \ref{sec:res-roll} \\
+    \texttt{lag\_structure.py} & Autocorrelation, partial autocorrelation and lag-regression structure. & \ref{sec:res-periodic} \\
+    \texttt{seasonal\_check.py} & Periodogram and phase blocks. & \ref{sec:res-periodic} \\
+    \texttt{event\_gaps.py} & Gaps between the largest values. & \ref{sec:res-periodic} \\
+    \texttt{final\_summary.py} & Collects the final comparison tables that the report quotes. & \ref{sec:res-matrix} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Key Implementation Details}
+\label{sec:impl-details}
+This subsection shows the core logic of the four steps where a small coding mistake would most easily change the conclusions: cleaning and the identity check, the lag design matrix, the rolling-origin loop, and the significance test. The listings are shortened excerpts; helper code, plotting and file writing are left out (full versions are in the repository, and Appendix~\ref{app:code} adds the block bootstrap and the pattern checks).
+
+\paragraph{Cleaning and the pre-flight identity check.} Infinite values become missing, gaps are filled by straight-line interpolation, and the identity $\mathtt{response} = \mathtt{compute} + \mathtt{jitter}$ is tested explicitly. The assertion makes the script stop if the identity ever fails, instead of letting a changed file pass unnoticed.
+
+\begin{lstlisting}[caption={Cleaning and pre-flight check.},label={lst:clean}]
+df = pd.read_csv(TRACE)
+df = df.replace([np.inf, -np.inf], np.nan)
+n_missing = df.isna().sum()                     # logged per file
+df = df.interpolate(method="linear", limit_direction="both")
+
+gap = (df["response_us"]
+       - (df["compute_us"] + df["release_jitter_us"])).abs().max()
+assert gap < 1e-9, "identity broken: response != compute + jitter"
+
+assert df["deadline_miss"].nunique() == 1       # constant column
+df = df.drop(columns=["deadline_miss"])         # response_us is never a feature
+y = df["release_jitter_us"].to_numpy()
+\end{lstlisting}
+
+\paragraph{Lag design matrix.} Rule~1 (use only what is known at forecast time) is enforced in one place: the feature for target $y_t$ is built only from $y_{t-k}$ with $k\ge1$. Because the same function builds every lag model, no model can accidentally use the current value.
+
+\begin{lstlisting}[caption={Lag design matrix (features use only past values).},label={lst:lag}]
+def lag_matrix(y, lags):
+    """Row for target y[t] holds y[t-k] for each k in lags (k >= 1)."""
+    assert min(lags) >= 1
+    m = max(lags)
+    X = np.column_stack([y[m - k : len(y) - k] for k in lags])
+    return X, y[m:], np.arange(m, len(y))      # features, targets, times
+\end{lstlisting}
+
+\paragraph{Rolling-origin loop.} For each of the five origins the model is fitted on targets before the origin only, and then scored on the next $600$ targets. In the test block the lags are the \emph{observed} past values, so every forecast is a genuine one-step-ahead forecast. The baselines use the same loop and the same test points, which is what makes the gains comparable.
+
+\begin{lstlisting}[caption={Rolling-origin evaluation of a lag model against the training mean.},label={lst:roll}]
+ORIGINS, H = [3000, 3600, 4200, 4800, 5400], 600
+lags = list(range(1, 41))
+X, tgt, t = lag_matrix(y, lags)
+err_lag, err_mean = [], []
+for o in ORIGINS:
+    tr = t < o                                  # train targets: before origin
+    te = (t >= o) & (t < o + H)                 # next 600 targets
+    beta = np.linalg.lstsq(np.c_[np.ones(tr.sum()), X[tr]],
+                           tgt[tr], rcond=None)[0]
+    pred = np.c_[np.ones(te.sum()), X[te]] @ beta
+    err_lag.append(tgt[te] - pred)
+    err_mean.append(tgt[te] - y[:o].mean())     # honest baseline
+rmse = lambda e: np.sqrt(np.mean(np.concatenate(e) ** 2))
+gain = 100 * (1 - rmse(err_lag) / rmse(err_mean))   # pooled RMSE gain, %
+\end{lstlisting}
+
+For ARMA the same origins are used: the model is fitted on the training part, then applied to the longer series with fixed parameters (no refitting), so the forecasts for the test block are again one step ahead.
+
+\begin{lstlisting}[caption={One-step ARMA forecasts with fixed parameters.},label={lst:arma}]
+from statsmodels.tsa.arima.model import ARIMA
+res = ARIMA(y[:o], order=(4, 0, 4)).fit()       # d = 0: no differencing
+full = res.apply(y[:o + H], refit=False)        # same parameters, new data
+pred = full.predict(start=o, end=o + H - 1)     # non-dynamic = one step ahead
+\end{lstlisting}
+
+\paragraph{Squared-error test.} The Diebold--Mariano-style test is a regression of the loss difference on a constant with HAC errors and $10$ lags, which matches the description in Section~\ref{sec:meth-eval}.
+
+\begin{lstlisting}[caption={Squared-error comparison of two forecasts.},label={lst:dm}]
+import statsmodels.api as sm
+d = e_A**2 - e_B**2                             # negative: model A is better
+fit = sm.OLS(d, np.ones_like(d)).fit(cov_type="HAC",
+                                    cov_kwds={"maxlags": 10})
+p_value = fit.pvalues[0]
+\end{lstlisting}
+
+\subsection{Safeguards Against Leakage and for Reproducibility}
+\label{sec:impl-repro}
+Several habits kept the numbers trustworthy and make the study repeatable.
+\begin{itemize}
+  \item \textbf{Assertions instead of assumptions.} The identity check, the constant-column check and the continuity of \texttt{cycle} (no gaps, so row order is time order) are written as assertions. If a different trace is plugged in and an assumption fails, the script stops.
+  \item \textbf{One feature builder.} All lag models share one function (Listing~\ref{lst:lag}), so the ``past values only'' rule is tested in a single place.
+  \item \textbf{Same test points for every model.} Models and baselines are scored on identical rows of the same five blocks. A model cannot look better because it was tested on an easier stretch.
+  \item \textbf{No manual copying.} Scripts write the tables as \LaTeX{} files and the figures as images; the report includes them. A change in the code therefore changes the report after the next rebuild, and a typing error in a number is not possible.
+  \item \textbf{Fixed random seed.} The only random step is the block bootstrap; its generator is created once with a fixed seed, so the intervals in Table~\ref{tab:bootstrap} are repeatable.
+  \item \textbf{Recorded environment and version control.} The installed package versions are saved with \texttt{pip freeze} and the whole project is tracked with Git, so a result can be tied to the exact code that produced it.
+  \item \textbf{Known weaknesses are listed, not hidden.} Interpolation before splitting (a mild look-ahead) and the lag set chosen after viewing the plot are stated in Section~\ref{sec:res-limits}. A stricter version would interpolate inside each training fold and choose the lag range on a separate held-out block.
+\end{itemize}
+
+% ==================================================================
+% 4. RESULTS AND DISCUSSION
+% ==================================================================
+\section{Results and Discussion}
+\label{sec:results}
+Results refer to the deep-dive trace unless stated. Each subsection gives the finding and then the engineering action it suggests; Table~\ref{tab:matrix} collects the actions.
+
+% ------------------------------------------------------------------
+\subsection{Level and Spread Drift}
+\label{sec:res-stat}
+\paragraph{Finding.} ADF rejects the random-walk assumption clearly (Table~\ref{tab:adf}): $-21.2$ ($p<0.001$) on the full trace, far past the usual cut-off of about $-2.9$, and $p=8.7\times10^{-9}$ on the last $4{,}000$ cycles. After one and two differences the statistic becomes $-56.5$ and $-93.0$, which signals over-differencing, so no differencing is needed. KPSS, however, rejects stability everywhere. The full-trace level statistic is about ten times its cut-off and the tail statistics are about $2.3$ (level) and $5.7$ (trend) times theirs, so the rejection is not marginal. The block summaries agree: block averages range from $11.19$ to $12.04\us$ and block standard deviations from $1.71$ to $3.14\us$. In the last $4{,}000$ cycles the first $80\%$ has mean and standard deviation $11.42/2.06\us$ and the last $20\%$ has $11.94/2.45\us$. The jitter therefore keeps returning to an average (not a random walk) but is not cleanly stable: both level and spread drift.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Stationarity tests. ADF assumes a random walk; KPSS assumes a stable series. The $5\%$ KPSS cut-offs are about $0.463$ (level) and $0.146$ (trend).}
+  \label{tab:adf}
+  \small
+  \begin{tabular}{@{}l l r l@{}}
+    \toprule
+    Test & Sample / version & Statistic & Result \\
+    \midrule
+    ADF, original & Full ($100{,}000$) & $-21.2$ & reject random walk ($p<0.001$) \\
+    ADF, differenced once & Full & $-56.5$ & over-differencing \\
+    ADF, differenced twice & Full & $-93.0$ & over-differencing \\
+    ADF, original & Last $4{,}000$ & --- & reject random walk ($p=8.7\times10^{-9}$) \\
+    \midrule
+    KPSS, level & Full & $4.525$ & reject stability \\
+    KPSS, trend & Full & $4.428$ & reject stability \\
+    KPSS, level & Last $4{,}000$ & $1.044$ & reject stability \\
+    KPSS, trend & Last $4{,}000$ & $0.833$ & reject stability \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Action.} A static alarm threshold or cycle budget calibrated on an early window will age badly, and a model trained on an early window meets a test window with a different mean and spread. Re-estimate the level and spread on a recent window, and test any model at several starting points.
+
+% ------------------------------------------------------------------
+\subsection{A Standard Model Check: ARMA}
+\label{sec:res-arma}
+\paragraph{Finding.} On the first $3{,}200$ cycles of the last $4{,}000$, ARMA(2,2) improves on ARMA(1,1), and the search up to $p,q\le4$ picks ARMA(4,4) on both scores (Table~\ref{tab:arma}); ARMA(4,3) is second.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{ARMA models on the first $3{,}200$ cycles of the last $4{,}000$ (no differencing). Lower is better; ARMA(4,4) is at the edge of the search grid.}
+  \label{tab:arma}
+  \small
+  \begin{tabular}{@{}l rr@{}}
+    \toprule
+    Model & AIC & BIC \\
+    \midrule
+    ARMA(1,1) & $13623.5$ & $13647.8$ \\
+    ARMA(2,2) & $13556.8$ & $13593.2$ \\
+    ARMA(4,3) (second best) & $13401.7$ & $13456.3$ \\
+    ARMA(4,4) (best) & $13372.2$ & $13432.9$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The winner is not a model to trust blindly. It sits on the edge of the grid, so the scores were still improving when the search stopped. Its residuals are not clean: the Ljung--Box test rejects white noise for ARMA(2,2) (lag 10 $p=2.7\times10^{-43}$, lag 20 $p=3.2\times10^{-76}$) and for the best-BIC model (lag 10 $p=4.7\times10^{-20}$, lag 20 $p=8.2\times10^{-36}$), and the residual correlogram in Figure~\ref{fig:resid_diag} still shows peaks near lags $5$ and $10$. The ARCH test finds no changing spread for ARMA(2,2) ($p=0.39$) or ARMA(4,4) ($p=0.38$), unlike ARMA(1,1) ($p=0.003$), so what remains is linear autocorrelation. The roots of ARMA(4,4) (Table~\ref{tab:roots}) are all above $1$ (so it is stable), but three of four AR roots ($1.003$, $1.007$, $1.007$, $3.42$) and three of four MA roots ($1.008$, $1.016$, $1.016$, $3.24$) are within $2\%$ of the limit and pair up closely, so the AR and MA parts nearly cancel and the single coefficients cannot be interpreted. One possible explanation, not tested, is that these near-limit roots imitate the repeating pattern of Section~\ref{sec:res-periodic}.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Root moduli of the fitted ARMA(4,4). Above $1$ means stable (AR) and invertible (MA); close to $1$ means fragile.}
+  \label{tab:roots}
+  \small
+  \begin{tabular}{@{}l cccc@{}}
+    \toprule
+    Roots & 1 & 2 & 3 & 4 \\
+    \midrule
+    AR & $1.003$ & $1.007$ & $1.007$ & $3.42$ \\
+    MA & $1.008$ & $1.016$ & $1.016$ & $3.24$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth,height=0.40\textheight,keepaspectratio]{fig4_resid_diag.png}
+  \caption{Residual diagnostics of a fitted ARMA model: residuals over time, histogram, normal Q-Q plot and correlogram.}
+  \label{fig:resid_diag}
+\end{figure}
+
+\paragraph{Action.} Use ARMA(4,4) only as a benchmark filter. Do not read its coefficients as physics, and do not trust a model-selection score without a residual check.
+
+% ------------------------------------------------------------------
+\subsection{Does the Recent Past Warn of the Next Wake-Up Delay?}
+\label{sec:res-roll}
+\paragraph{Single split first.} On one $80/20$ split of the last $4{,}000$ cycles, the MAE/RMSE values are $1.867/2.503\us$ (training mean), $2.831/3.639\us$ (naive), $1.843/2.502\us$ (ARMA(1,1)), $1.937/2.449\us$ (ARMA(2,2)) and $1.734/2.247\us$ (ARMA(4,4)); Figure~\ref{fig:forecast} shows a $200$-point slice. ARMA(2,2) has a lower RMSE but a higher MAE than the mean, so the ranking depends on the error measure. An earlier claim of ``ARMA MAE $1.83$, $35\%$ better than naive'' is withdrawn because it was not computed on the common protocol and naive is a weak baseline.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Single $80/20$ split of the last $4{,}000$ cycles: one-step error in $\mu$s (sensitivity check only).}
+  \label{tab:single}
+  \small
+  \begin{tabular}{@{}l rr@{}}
+    \toprule
+    Model & MAE & RMSE \\
+    \midrule
+    Mean of training data & $1.867$ & $2.503$ \\
+    Naive persistence & $2.831$ & $3.639$ \\
+    ARMA(1,1) & $1.843$ & $2.502$ \\
+    ARMA(2,2) & $1.937$ & $2.449$ \\
+    ARMA(4,4) & $1.734$ & $2.247$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth,height=0.36\textheight,keepaspectratio]{fig3_forecast.png}
+  \caption{One-step forecasts on a $200$-point slice of the test window: actual values, ARMA one-step forecast and naive persistence. The ARMA forecast stays in a narrow band around $11$--$12\us$.}
+  \label{fig:forecast}
+\end{figure}
+
+\paragraph{Headline evaluation.} Table~\ref{tab:rolling} gives the five-fold results against the training mean ($1.580\us$ MAE, $2.172\us$ RMSE) and Figure~\ref{fig:model_comp} shows the pooled RMSE of each model.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Rolling-origin results (five folds, last $6{,}000$ cycles, $600$ test points per fold), pooled. Gain is the RMSE reduction relative to the training mean.}
+  \label{tab:rolling}
+  \small
+  \begin{tabular}{@{}l rrr@{}}
+    \toprule
+    Model & MAE ($\mu$s) & RMSE ($\mu$s) & RMSE gain \\
+    \midrule
+    Lags $1$--$40$ & $1.385$ & $1.963$ & $+9.65\%$ \\
+    Lags $1,2,3,5,10,20$ & $1.455$ & $2.016$ & $+7.19\%$ \\
+    Lags $1$--$12$ & $1.486$ & $2.056$ & $+5.33\%$ \\
+    ARMA(4,4) & $1.498$ & $2.073$ & $+4.58\%$ \\
+    Dummies mod 10 + \texttt{roll50} & $1.514$ & $2.113$ & $+2.74\%$ \\
+    \texttt{roll50} & $1.583$ & $2.139$ & $+1.53\%$ \\
+    ARMA(2,2) & $1.527$ & $2.147$ & $+1.17\%$ \\
+    Phase dummies mod 10 & $1.520$ & $2.147$ & $+1.14\%$ \\
+    Phase dummies mod 20 & $1.521$ & $2.148$ & $+1.09\%$ \\
+    Lags $1$--$3$ & $1.573$ & $2.171$ & $+0.06\%$ \\
+    Training mean (baseline) & $1.580$ & $2.172$ & $0.00\%$ \\
+    Phase dummies mod 5 & $1.595$ & $2.189$ & $-0.78\%$ \\
+    Naive persistence & $2.273$ & $3.157$ & $-45.3\%$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth,height=0.38\textheight,keepaspectratio]{fig7_model_comparison.png}
+  \caption{Pooled one-step RMSE of each model over five rolling-origin folds; the dashed line is the training-mean baseline.}
+  \label{fig:model_comp}
+\end{figure}
+
+\paragraph{Reading the table.} \emph{No skill:} lags $1$--$3$ (gain $0.06\%$), phase dummies ($1.09$--$1.14\%$, and $-0.78\%$ for cycle length $5$), ARMA(2,2) ($1.17\%$), \texttt{roll50} ($1.53\%$, with a slightly worse MAE than the mean, $1.583$ vs.\ $1.580\us$) and dummies plus \texttt{roll50} ($2.74\%$). \emph{Modest skill:} lags $1$--$12$ ($5.33\%$) and ARMA(4,4) ($4.58\%$). \emph{Long-lag skill:} lags $1,2,3,5,10,20$ ($7.19\%$, slightly optimistic because the lags were picked after viewing the plot) and lags $1$--$40$ ($9.65\%$ RMSE, about $12\%$ MAE). The six hand-picked lags capture about three quarters of the full-set gain. Naive persistence is $45.3\%$ worse than the mean. That is expected: when the lag-1 autocorrelation is only $-0.039$, the previous value is just another noisy draw, and the difference of two noisy draws is about $1.4$ times the noise itself (observed error ratio $3.157/2.172\approx1.45$). Beating naive proves little; beating the training mean is the real test.
+
+\paragraph{Consistency.} Per-fold RMSE is $[1.77, 2.40, 1.91, 2.18, 2.51]\us$ for the training mean and $[1.72, 2.27, 1.90, 2.08, 2.34]\us$ for ARMA(4,4). ARMA(4,4) wins in all five folds, but by only about $0.5\%$ to $6.8\%$ (fold gains computed from the rounded values), and the mean's own error moves from $1.77$ to $2.51\us$, consistent with the drift of Section~\ref{sec:res-stat}.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Per-fold test RMSE ($\mu$s); the gain is computed from the rounded values and is approximate.}
+  \label{tab:folds}
+  \small
+  \begin{tabular}{@{}c cc c@{}}
+    \toprule
+    Fold & Training mean & ARMA(4,4) & Approx.\ gain \\
+    \midrule
+    1 & $1.77$ & $1.72$ & $\approx 2.8\%$ \\
+    2 & $2.40$ & $2.27$ & $\approx 5.4\%$ \\
+    3 & $1.91$ & $1.90$ & $\approx 0.5\%$ \\
+    4 & $2.18$ & $2.08$ & $\approx 4.6\%$ \\
+    5 & $2.51$ & $2.34$ & $\approx 6.8\%$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Significance.} The squared-error test (Table~\ref{tab:dm}) supports the order: ARMA(4,4) beats the training mean, \texttt{roll50} and ARMA(2,2) (all $p<0.001$), the mod-10 dummies beat the mean ($p=0.003$), and lags $1$--$40$ beat both ARMA(4,4) and the mod-10 dummies (both $p<0.001$). A value printed as $0.0$ only means it is below the display precision, so it is written as $p<0.001$. As noted in Section~\ref{sec:meth-eval}, these $p$-values are probably somewhat too small.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Squared-error tests ($10$ robust lags): model A against model B.}
+  \label{tab:dm}
+  \small
+  \begin{tabular}{@{}l l r@{}}
+    \toprule
+    Model A & Compared with B & $p$-value \\
+    \midrule
+    ARMA(4,4) & Training mean & $<0.001$ \\
+    ARMA(4,4) & \texttt{roll50} & $<0.001$ \\
+    ARMA(4,4) & ARMA(2,2) & $<0.001$ \\
+    Dummies mod 10 & Training mean & $0.003$ \\
+    Lags $1$--$40$ & ARMA(4,4) & $<0.001$ \\
+    Lags $1$--$40$ & Dummies mod 10 & $<0.001$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Lagged inference time.} A regression on lags $1$--$3$ of the jitter and of \comp{} (last $4{,}000$ cycles, $80/20$ split) has a training $R^2$ of $0.010$ and a test $R^2$ of $-0.012$ (RMSE $2.518$ vs.\ $2.503\us$ for the mean). The coefficients of jitter lag 1 ($-0.050$, $p=0.020$) and lag 3 ($-0.079$, $p<0.001$) are significant, the \comp{} lags are not, the variance inflation factors are $1.5$--$1.8$, and the residual tests fail (normality $p\approx0$, constant spread $p=0.002$, autocorrelation $p\approx10^{-49}$). A coefficient of $-0.079$ is easy to tell from zero with $3{,}200$ points but explains well under $1\%$ of the variation: significance is not forecasting value.
+
+\paragraph{Action.} Watching the last few frames, or how long inference took, will not warn you of the next wake-up delay. A longer-memory model does help, but gains $9.65\%$ of RMSE, which is $0.21\us$ ($2.172-1.963$), about $1.8\%$ of the mean jitter of $11.5\us$. Do not deploy a $40$-lag model to shave $0.21\us$; use what it found as a lead (next subsection).
+
+% ------------------------------------------------------------------
+\subsection{Where the Predictability Lives: A Repeating Pattern}
+\label{sec:res-periodic}
+\paragraph{Finding: peaks that do not fade.} Autocorrelation on the last $6{,}000$ cycles (Table~\ref{tab:acf}, Figure~\ref{fig:acf_pacf}) is tiny at lags $1$--$4$, $6$, $8$ and $12$ (the no-pattern band is about $\pm0.026$; lags $1$ and $3$ are just outside), but has clear peaks at multiples of $5$: $0.172$ (lag 5), $0.251$ (lag 10), $0.174$ (lag 15), $0.240$ (lag 20), $0.220$ (lag 30) and $0.212$ (lag 40). The peaks occur only at multiples of $5$, and they do not fade: lag $40$ is almost as large as lag $10$. ARMA memory fades smoothly, so a few ARMA terms can only copy this with near-limit roots, which is what Section~\ref{sec:res-arma} found. A lag regression with $40$ free coefficients follows it directly.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Autocorrelation of jitter at selected lags (last $6{,}000$ cycles); the no-pattern band is about $\pm0.026$.}
+  \label{tab:acf}
+  \small
+  \begin{tabular}{@{}r r c@{\hspace{2.5em}}r r c@{}}
+    \toprule
+    Lag & ACF & Outside band? & Lag & ACF & Outside band? \\
+    \midrule
+    1 & $-0.039$ & yes & 10 & $0.251$ & yes \\
+    2 & $0.010$ & no & 12 & $0.012$ & no \\
+    3 & $-0.063$ & yes & 15 & $0.174$ & yes \\
+    4 & $0.007$ & no & 20 & $0.240$ & yes \\
+    5 & $0.172$ & yes & 30 & $0.220$ & yes \\
+    6 & $0.024$ & no & 40 & $0.212$ & yes \\
+    8 & $0.011$ & no & & & \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth,height=0.38\textheight,keepaspectratio]{fig2_acf_pacf.png}
+  \caption{Autocorrelation (left) and partial autocorrelation (right) of jitter. Peaks repeat every $5$ lags and do not fade.}
+  \label{fig:acf_pacf}
+\end{figure}
+
+\paragraph{Finding: periodogram.} The strongest cycle lengths are $5$, $2$, $2.5$, $10$ and $16.7$ samples (Figure~\ref{fig:periodogram}). Four fit a $10$-sample base cycle ($10$, $10/2=5$, $10/4=2.5$, $10/5=2$); $16.7\approx50/3$ fits the $50$-cycle recurrence below. The plot is noisy (log scale), so it supports the autocorrelation and is not a precise estimate.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth,height=0.32\textheight,keepaspectratio]{fig6_periodogram.png}
+  \caption{Periodogram of jitter (last $6{,}000$ cycles), log power scale, frequency in cycles per sample.}
+  \label{fig:periodogram}
+\end{figure}
+
+\paragraph{Finding: the phase drifts.} Fixed-position tables should work if the pattern were locked to the cycle index, yet they gain only about $1\%$. The averages by position in a ten-cycle pattern span only $10.86$--$12.32\us$ against a spread of about $2\us$. The best position is slot $7$ in blocks $0, 1, 3, 4$ (peak averages $12.7$, $12.5$, $12.1$, $12.4\us$) but moves to slots $9$ and $5$ in blocks $2$ and $5$. A table fitted on early blocks therefore points at the wrong slot later; a lag regression relates each value to the recent past and does not need the slot to stay aligned.
+
+\paragraph{Finding: extreme values about every 50 cycles.} The $150$ largest values are often about $50$ cycles apart, with slips (Table~\ref{tab:gaps}): a gap of $50$ occurs $21$ times, then $51$ and $19$ ($11$ each), and the gap $31$ ($8$) pairs with $19$ because $19+31=50$, i.e.\ an extra event sometimes splits one interval. The share of gaps divisible by $5$ is $0.302$. As a rough reference, if extreme values appeared at random with a $2.5\%$ chance per cycle, a gap of exactly $50$ would be expected about once in $149$ gaps and about $19\%$ of gaps would be divisible by $5$. The observed $21$ gaps of $50$ is far above this, while $0.302$ is only moderately above, so the divisibility share is too weak to be evidence by itself; this reference is illustrative, not a formal test.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Most frequent gaps (cycles) between the top $2.5\%$ jitter values in the last $6{,}000$ cycles ($150$ events).}
+  \label{tab:gaps}
+  \small
+  \begin{tabular}{@{}l *{10}{r}@{}}
+    \toprule
+    Gap & 50 & 51 & 19 & 31 & 8 & 2 & 20 & 11 & 100 & 12 \\
+    Count & 21 & 11 & 11 & 8 & 5 & 4 & 4 & 4 & 4 & 3 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Action.} A static cycle-offset table loses alignment because the peak slot moves from $7$ to $9$ and $5$. The lag $5, 10, 20, 30, 40$ pattern and the $\approx50$-cycle gaps are a profiling lead: check what in the system runs on a $10$-, $5$- or $50$-cycle rhythm (timers, logging, governor or driver activity). The cause is \emph{not} verified here; the data are only consistent with a recurring scheduler or logging interval.
+
+% ------------------------------------------------------------------
+\subsection{Pilot Check Across the A/B Runs}
+\label{sec:res-regimes}
+\paragraph{Finding.} Differences between the four runs are small and not consistent (Table~\ref{tab:bootstrap}, Figure~\ref{fig:regimes}). For $p_1$ minus $p_{10}$ at \texttt{g1122} the mean differs by $-0.06\us$ (interval includes zero) but the $99$th percentile differs by $+7.58\us$ with a very wide interval, caused by the heavy tail of \texttt{p1\_g1122}; the boxplot shows a few extreme values there, the largest near $420\us$. At \texttt{g918} the same contrast gives $-0.55\us$ for the mean and $-1.20\us$ for the $99$th percentile. The sign pattern is not consistent, so no $p_1$-versus-$p_{10}$ effect is claimed. Means and medians sometimes move in opposite directions ($p_1-p_{10}$ at \texttt{g918}: $-0.55$ and $+0.04$; \texttt{g1122}$-$\texttt{g918}: $-0.26$ and $+0.30$), which points to shape differences, not a uniform shift. All mean differences are at most $0.55\us$, about $0.9\%$ of the $\approx59.5\us$ level, apart from the single tail difference. With nine intervals, one run per setting and no correction for multiple comparisons, even the intervals that exclude zero are hypotheses.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Bootstrap differences in jitter statistics ($\mu$s) with intervals; last column: unadjusted Mann--Whitney $p$-value for each contrast, which assumes independent data and overstates precision.}
+  \label{tab:bootstrap}
+  \small
+  \begin{tabular}{@{}l l r c r@{}}
+    \toprule
+    Contrast & Statistic & Estimate & Interval & MW $p$ \\
+    \midrule
+    \multirow{3}{*}{$p_1 - p_{10}$ at \texttt{g1122}}
+      & Mean   & $-0.06$ & $[-0.84,\ 1.33]$  & \multirow{3}{*}{$0.117$} \\
+      & Median & $-0.07$ & $[-0.18,\ 0.03]$  & \\
+      & $p_{99}$ & $+7.58$ & $[1.35,\ 26.23]$ & \\
+    \midrule
+    \multirow{3}{*}{$p_1 - p_{10}$ at \texttt{g918}}
+      & Mean   & $-0.55$ & $[-0.67,\ -0.42]$ & \multirow{3}{*}{$0.485$} \\
+      & Median & $+0.04$ & $[-0.05,\ 0.13]$  & \\
+      & $p_{99}$ & $-1.20$ & $[-3.18,\ 0.52]$ & \\
+    \midrule
+    \multirow{3}{*}{\texttt{g1122} $-$ \texttt{g918} at $p_{10}$}
+      & Mean   & $-0.26$ & $[-0.39,\ -0.13]$ & \multirow{3}{*}{$2.2\times10^{-13}$} \\
+      & Median & $+0.30$ & $[0.20,\ 0.41]$   & \\
+      & $p_{99}$ & $-0.90$ & $[-2.80,\ 1.20]$ & \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth,height=0.34\textheight,keepaspectratio]{fig5_regimes.png}
+  \caption{Boxplots of jitter ($n=1{,}000$ each) for the four A/B runs. Circles are extreme values.}
+  \label{fig:regimes}
+\end{figure}
+
+\paragraph{Action.} Treat these runs as a pilot showing why single-run benchmarking fools tuning decisions: one heavy-tail event can move the tail statistics by several microseconds without any change in the setting. Repeat each setting, and report the median and the tail with intervals, not one mean.
+
+% ------------------------------------------------------------------
+\subsection{Engineering Decision Matrix}
+\label{sec:res-matrix}
+Table~\ref{tab:matrix} turns each result into what an engineer should stop and start doing. Overall, the results point away from option (a) (ship a one-step predictor: $0.21\us$ of gain) and away from relying on a fixed schedule (option b: the level, spread and phase drift), and toward option (c), profiling the periodic interference. This is a reading of one trace, not a proof.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Engineering decision matrix.}
+  \label{tab:matrix}
+  \footnotesize
+  \begin{tabular}{@{}p{0.28\textwidth} p{0.31\textwidth} p{0.31\textwidth}@{}}
+    \toprule
+    Result & Stop & Start \\
+    \midrule
+    ADF and KPSS disagree; block mean $11.19$--$12.04\us$, std $1.71$--$3.14\us$ & Using static thresholds calibrated on an early window. & Re-estimating level and spread on a recent window; testing at several starting points. \\
+    Lags $1$--$3$: $+0.06\%$; lagged \comp{} not significant & Expecting the last few frames or the inference time to warn of the next delay. & Using the training mean as the benchmark for any alarm. \\
+    Mod-10 dummies $+1.14\%$; peak slot moves $7\to9$ and $5$ & Relying on a fixed cycle-offset table. & Checking phase stability before trusting any cycle table. \\
+    Lags $1$--$40$: $+9.65\%$ ($1.963$ vs.\ $2.172\us$) & Deploying a $40$-lag model to shave $0.21\us$. & Profiling the lag $5, 10, 20, 30, 40$ pattern and the $\approx50$-cycle gaps (cause unverified). \\
+    ARMA(4,4): $+4.58\%$, grid edge, near-cancelling roots & Reading its coefficients or trusting scores alone. & Using it as a benchmark filter with residual checks. \\
+    A/B runs: one run each, outlier near $420\us$ & Tuning from a single run. & Repeating runs; reporting median and tail with intervals. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ------------------------------------------------------------------
+\subsection{Gap to Full Thermal and SLA Forecasting}
+\label{sec:res-gap}
+The title of the project names latency and power-envelope forecasting, but the trace studied here cannot support it. The file \tracebase{} does not log thermal zones, clock or governor transitions (CPU, GPU and memory), background CPU/GPU contention, or any power signal, and it is evaluated one step ahead only. The power files exist only for the four A/B runs and cannot be joined to the jitter rows (Section~\ref{sec:data-regimes}). Predicting real deadline misses, say $5$--$30$ seconds ahead, would need a different log: one shared timestamp for every signal; temperatures of each thermal zone; a read-back of the CPU, GPU and memory clocks; the activity of other processes using the CPU or GPU; the power rail on the same clock as the latency; per-cycle response times with a deadline chosen \emph{after} the run, tight enough that misses actually occur (the source archive records full per-cycle distributions, so this is possible); and repeated runs. The target would then be ``will a miss occur in the next window'', which is a different forecasting problem from the one-step jitter prediction done here. None of this was attempted.
+
+% ------------------------------------------------------------------
+\subsection{Limitations}
+\label{sec:res-limits}
+\begin{itemize}
+  \item \textbf{One trace, one step ahead.} Nothing is claimed about other horizons, devices, models or workloads.
+  \item \textbf{One run per A/B setting.} Run-to-run variation cannot be separated from the setting, and periodicity was not checked in these runs, so the $50$-cycle block length is a convenient choice, not a validated one.
+  \item \textbf{Mild look-ahead and selection bias.} Interpolating before splitting lets later data slightly influence earlier filled values, and the lag set $\{1,2,3,5,10,20\}$ was picked after viewing the autocorrelation plot, so its $7.19\%$ is slightly optimistic. The $9.65\%$ uses the whole range $1$--$40$, although the maximum lag was itself suggested by the plot.
+  \item \textbf{Significance tests.} Robust errors allow $10$ lags but dependence reaches lag $40$, so the $p$-values are probably too small, and several compared models are nested.
+  \item \textbf{Residual autocorrelation.} Every fitted ARMA model leaves autocorrelated residuals, and the best has near-limit, nearly cancelling roots at the grid edge.
+  \item \textbf{Effective sample size.} Autocorrelation means $6{,}000$ rows carry less information than $6{,}000$ independent points; independence-based tests, such as Mann--Whitney, are optimistic.
+  \item \textbf{Multiple comparisons.} Nine bootstrap intervals are reported without correction.
+  \item \textbf{Drift and cause.} Gains are averages over five origins (about $0.5\%$ to $6.8\%$ for ARMA(4,4)), and the periodic pattern and $50$-cycle recurrence are descriptive; no cause is established.
+\end{itemize}
+
+% ==================================================================
+% 5. CONCLUSION
+% ==================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+A clean deadline-miss counter does not mean a healthy timing margin: in this trace the miss flag is $0$ in $100{,}000$ cycles while the jitter spikes above $25\us$ and its spread nearly doubles. After a pre-flight check that removes the \resp{} identity ($R^2=1.0$, not skill) and the constant \miss{} column, the jitter turns out to be partly predictable one step ahead, but not in the way a quick check suggests. The last $1$--$3$ values and the lagged inference time add almost nothing ($+0.06\%$), fixed cycle tables gain $1.14\%$, ARMA(4,4) gains $4.58\%$, and lags $1$--$40$ gain $9.65\%$ in RMSE ($1.963$ vs.\ $2.172\us$) and about $12\%$ in MAE ($1.385$ vs.\ $1.580\us$), all beating the weak naive baseline ($3.157\us$). The reason is a repeating pattern at lags $5, 10, 20, 30, 40$ with a drifting phase and extreme values about every $50$ cycles. The level and spread drift ($11.19$--$12.04\us$ and $1.71$--$3.14\us$ across blocks), so thresholds and offset tables set early will age. The A/B pilot shows effects of at most about $1\%$ of the mean apart from one tail difference, which is a warning against tuning from a single run.
+
+For a systems engineer, the practical reading is: do not ship a one-step predictor for a $0.21\us$ gain, do not trust a static schedule table, and spend the effort on profiling the periodic interference, whose cause remains to be verified. Forecasting real deadline misses or the power envelope ahead of time would need thermal, clock, contention and power signals on a shared timestamp, which this trace does not contain. Natural next steps are to repeat the study on other traces and devices, test multi-step horizons, check the archive's benchmark settings for a $50$- or $10$-cycle interval, and choose the lag range on a separate held-out part of the data.
+
+
+% ==================================================================
+% APPENDIX
+% ==================================================================
+\appendix
+\section{Reproduction Guide}
+\label{app:repro}
+The commands below rebuild every table and figure from the downloaded archive. They were written for the same setup as the study (WSL2 with Ubuntu~22.04); the scripts are run from the project root.
+
+\begin{lstlisting}[language=bash,caption={Setup, run order and report build.},label={lst:shell}]
+# 1. get the code
+git clone https://github.com/fayaz-ui/Nvidia-jetson.git CS531_Edge_AI_DS
+cd CS531_Edge_AI_DS
+
+# 2. isolated Python environment
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+# 3. put the archive under dataset/original/jetson-latency-lab/results
+#    (GitHub repository and Zenodo record listed in the references)
+
+# 4. run the pipeline in order
+for s in part1 part2 diag_and_figs extra_checks extra_checks2 \
+         rolling_eval lag_structure seasonal_check event_gaps final_summary
+do
+  python3 "$s.py" || break
+done
+
+# 5. build the report (XeLaTeX is needed for the Chinese name)
+cd report && xelatex main && bibtex main && xelatex main && xelatex main
+\end{lstlisting}
+
+\section{Additional Code Excerpts}
+\label{app:code}
+\paragraph{Moving-block bootstrap for the A/B pilot.} Blocks of $50$ consecutive values are drawn with replacement, so short-range dependence stays inside each block. The same procedure is applied to both runs of a contrast and the statistic of interest (mean, median or $99$th percentile) is recomputed on each pair of resamples.
+
+\begin{lstlisting}[caption={Moving-block bootstrap of a difference in a statistic.},label={lst:mbb}]
+def mbb_sample(x, rng, block=50):
+    n = len(x)
+    k = int(np.ceil(n / block))
+    starts = rng.integers(0, n - block + 1, size=k)
+    return np.concatenate([x[s:s + block] for s in starts])[:n]
+
+def boot_diff(a, b, stat, rng, B=2000, block=50):
+    d = [stat(mbb_sample(a, rng, block)) - stat(mbb_sample(b, rng, block))
+         for _ in range(B)]
+    return np.percentile(d, [2.5, 97.5])         # 95% interval
+
+rng = np.random.default_rng(SEED)                # fixed seed
+ci_p99 = boot_diff(a, b, lambda v: np.percentile(v, 99), rng)
+\end{lstlisting}
+
+\paragraph{Autocorrelation band and phase blocks.} The no-pattern band is $\pm1.96/\sqrt{n}$, about $\pm0.025$ for $n=6{,}000$. The phase check records, for each block of $1{,}000$ cycles, which position of a ten-cycle pattern has the highest mean.
+
+\begin{lstlisting}[caption={Autocorrelation band and phase-slot stability.},label={lst:phase}]
+from statsmodels.tsa.stattools import acf
+r = acf(y6000, nlags=40, fft=True)
+band = 1.96 / np.sqrt(len(y6000))
+outside = [k for k in range(1, 41) if abs(r[k]) > band]
+
+slots = []
+for b in range(6):                               # six blocks of 1,000 cycles
+    blk = y6000[b * 1000:(b + 1) * 1000]
+    pos = np.arange(len(blk)) % 10
+    means = [blk[pos == s].mean() for s in range(10)]
+    slots.append(int(np.argmax(means)))          # best slot in this block
+\end{lstlisting}
+
+\paragraph{Gaps between the largest values.} The top $2.5\%$ of the last $6{,}000$ values gives $150$ events; the distances between neighbouring events are counted.
+
+\begin{lstlisting}[caption={Event gaps.},label={lst:gaps}]
+thr = np.quantile(y6000, 0.975)
+idx = np.flatnonzero(y6000 >= thr)               # 150 events
+gaps = np.diff(idx)
+counts = pd.Series(gaps).value_counts().head(10) # Table of frequent gaps
+share_div5 = np.mean(gaps % 5 == 0)
+\end{lstlisting}
+
+\section{Figure and Table Files}
+\label{app:files}
+Table~\ref{tab:figfiles} links each figure in the report to its image file, so a reader can find the plot in the repository and regenerate it.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Report figures and their files in \texttt{pictures/}.}
+  \label{tab:figfiles}
+  \footnotesize
+  \begin{tabular}{@{}p{0.12\textwidth} p{0.40\textwidth} p{0.38\textwidth}@{}}
+    \toprule
+    Figure & Content & File \\
+    \midrule
+    \ref{fig:timeseries} & Last $4{,}000$ cycles with rolling mean & \texttt{fig1\_timeseries.png} \\
+    \ref{fig:resid_diag} & ARMA residual diagnostics & \texttt{fig4\_resid\_diag.png} \\
+    \ref{fig:forecast} & One-step forecasts, $200$-point slice & \texttt{fig3\_forecast.png} \\
+    \ref{fig:model_comp} & Pooled RMSE of all models & \texttt{fig7\_model\_comparison.png} \\
+    \ref{fig:acf_pacf} & Autocorrelation and partial autocorrelation & \texttt{fig2\_acf\_pacf.png} \\
+    \ref{fig:periodogram} & Periodogram & \texttt{fig6\_periodogram.png} \\
+    \ref{fig:regimes} & Boxplots of the four A/B runs & \texttt{fig5\_regimes.png} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ==================================================================
+% AI USE DECLARATION (before references)
+% ==================================================================
+\section*{GenAI Use Declaration}
+\noindent I used Claude (Anthropic) only as an editing aid, to improve the wording, structure and \LaTeX{} formatting of this report. The analysis, code, results and conclusions are my own, and I checked the reported numbers against my own outputs and can explain every step in the Q\&A.
+
+% ==================================================================
+% REFERENCES (data, literature, code)
+% ==================================================================
+\bibliographystyle{plainnat}
+\bibliography{bibliography}
+
+\end{document}
